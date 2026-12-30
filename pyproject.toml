@@ -12,6 +12,7 @@ dependencies = [
   "imageio-ffmpeg>=0.6",
   "pyarrow>=21",
   "rapidfuzz>=3.14",
+  "transcribe-cpp==0.6.0",
   "uvicorn>=0.34",
   "yt-dlp[default,deno]>=2026.8.19",
 ]

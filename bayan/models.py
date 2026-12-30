@@ -21,6 +21,8 @@ from .languages import LANGUAGES
 
 HF = "https://huggingface.co"
 WHISPER = f"{HF}/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478"
+COHERE = f"{HF}/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209"
+COHERE_SMALL = f"{HF}/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11"
 TRANSLATOR = f"{HF}/tencent/Hy-MT2-7B-GGUF/resolve/0924f827befbb4f3db4cea8a07dc74fa94024662"
 SPEAKERS = f"{HF}/nvidia/Nemotron-3-Diarization/resolve/52a432672732425e4c19765b9fec9b5810e6f4ba"
 HADITH = f"{HF}/datasets/quranlab/hadith/resolve/1e913787239e31e925377c0a461551d290a67a1a"
@@ -81,6 +83,15 @@ def whisper(report: Report) -> Path:
     download(File(f"{WHISPER}/model.bin", folder / "model.bin",
                   "69f74147e3334731bc3a76048724833325d2ec74642fb52620eda87352e3d4f1"), "speech model", report)
     return folder
+
+
+def cohere(report: Report) -> tuple[Path, Path]:
+    folder = MODELS / "cohere-transcribe-2.0"
+    large, small = "cohere-transcribe-2.0-Q8_0.gguf", "cohere-transcribe-2.0-nano-Q8_0.gguf"
+    return (download(File(f"{COHERE}/{large}", folder / large, "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca"),
+                     "speech model", report),
+            download(File(f"{COHERE_SMALL}/{small}", folder / small, "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89"),
+                     "small speech model", report))
 
 
 def translator(report: Report) -> Path:

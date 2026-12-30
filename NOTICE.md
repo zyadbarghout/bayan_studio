@@ -20,7 +20,9 @@ Bayān Studio is free software under the [GNU GPL, version 3 or later](LICENSE).
 
 | Model | Used for | Licence |
 | --- | --- | --- |
-| [Whisper large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) | Speech recognition | MIT |
+| [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) and its nano version, [converted](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf) for transcribe.cpp | Speech recognition | Apache-2.0 |
+| [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) | Runs Cohere's models | MIT |
+| [Whisper large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) | Speech recognition in the languages Cohere's models do not know | MIT |
 | [Hy-MT2-7B](https://huggingface.co/tencent/Hy-MT2-7B-GGUF) | Translation | Apache-2.0 |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | Runs the translation model | MIT |
 | [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) | Speaker labels (optional) | OpenMDW-1.1 |

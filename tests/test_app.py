@@ -7,7 +7,7 @@ import imageio_ffmpeg
 import pytest
 from fastapi.testclient import TestClient
 
-from bayan import models, pipeline, references, speech
+from bayan import pipeline, references, settings, speech, speechmatics
 from bayan.server import app
 
 SPOKEN = "قال ربنا سبحانه إن مع العسر يسرا فاصبروا يا عباد الله"
@@ -23,13 +23,12 @@ def video(tmp_path):
 
 @pytest.fixture
 def client(monkeypatch):
-    def transcribe(audio, model, language, terms, progress):
+    def transcribe(audio, language, terms, report):
         assert len(speech.read_wav(str(audio))) == pytest.approx(6 * 16000, rel=0.02)  # 8 s from 0:02
-        progress(0.5)
-        return [{"w": word, "s": index * 0.5, "e": index * 0.5 + 0.4, "p": 0.9} for index, word in enumerate(SPOKEN.split())], "ar"
+        report("listening", 0.5)
+        return [{"w": word, "s": index * 0.5, "e": index * 0.5 + 0.4, "p": 0.9} for index, word in enumerate(SPOKEN.split())], "ar", "test"
 
     monkeypatch.setattr(speech, "transcribe", transcribe)
-    monkeypatch.setattr(models, "whisper", lambda report: None)
     monkeypatch.setattr(references, "hadith", lambda report: None)
     monkeypatch.setattr(pipeline, "translate", lambda text, source, target, **_: {"text": f"[{target}] {text}", "by": "test"})
     with TestClient(app, base_url="http://127.0.0.1") as client:
@@ -104,7 +103,21 @@ def test_bad_requests_are_refused(client, bad):
     assert client.post("/api/lectures", json=bad).status_code == 422
 
 
-def test_the_saved_key_is_never_sent_back(client):
+def test_saved_keys_are_never_sent_back_and_do_not_replace_each_other(client, monkeypatch):
+    def check_key(key):
+        if key != "secret-speech":
+            raise speechmatics.Unavailable("did not accept the key")
+
+    monkeypatch.setattr(speechmatics, "check_key", check_key)
+    online = {"languages": [], "engine": "speechmatics", "url": "https://example.com/video"}
+    assert "Settings" in client.post("/api/lectures", json=online).json()["detail"]
     assert client.put("/api/settings", json={"deepl_key": "secret:fx"}).json()["deepl"] is True
+    refused = client.put("/api/settings", json={"speechmatics_key": "typing mistake"})
+    assert refused.status_code == 422
+    refused = client.put("/api/settings", json={"speechmatics_key": "mistake"})
+    assert refused.status_code == 422 and "did not accept the key" in refused.json()["detail"]
+    options = client.put("/api/settings", json={"speechmatics_key": " secret-speech "}).json()
+    assert options["speechmatics"] and options["deepl"] and settings.load()["speechmatics_key"] == "secret-speech"
     assert "secret" not in client.get("/api/options").text
-    client.put("/api/settings", json={"deepl_key": ""})
+    options = client.put("/api/settings", json={"deepl_key": "", "speechmatics_key": ""}).json()
+    assert not options["speechmatics"] and not options["deepl"]

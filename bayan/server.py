@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
-from . import settings, speakers
+from . import settings, speakers, speech, speechmatics
 from .captions import subtitles, transcript
 from .languages import LANGUAGES
 from .lectures import Lectures
@@ -56,6 +56,7 @@ class NewLecture(BaseModel):
     languages: list[str]
     terms: str = Field("", max_length=500)
     speakers: bool = False
+    engine: Literal["local", "speechmatics"] = "local"
     start: float | None = Field(None, ge=0)
     end: float | None = Field(None, gt=0)
 
@@ -81,7 +82,9 @@ class LanguageChoice(BaseModel):
 
 
 class Settings(BaseModel):
-    deepl_key: str = Field(max_length=200)
+    """An empty key removes the saved one; a key that is left out stays as it is."""
+    deepl_key: str | None = Field(None, max_length=200, pattern=r"^\s*[!-~]*\s*$")
+    speechmatics_key: str | None = Field(None, max_length=200, pattern=r"^\s*[!-~]*\s*$")
 
 
 def find(request: Request, lecture_id: str) -> dict:
@@ -103,19 +106,26 @@ def is_audio(lecture: dict) -> bool:
 
 def summary(lecture: dict) -> dict:
     fields = ("id", "title", "lecturer", "created", "status", "step", "progress", "error", "source", "languages", "video_languages")
-    return {**{name: lecture[name] for name in fields}, "captions": len(lecture["segments"]),
+    return {**{name: lecture[name] for name in fields}, "heard_by": lecture.get("heard_by", ""), "captions": len(lecture["segments"]),
             "reviewed": sum(segment["reviewed"] for segment in lecture["segments"])}
 
 
 @app.get("/api/options")
 def options() -> dict:
     return {"languages": {code: {"name": language.name, "rtl": language.rtl, "quran": bool(language.quran)} for code, language in LANGUAGES.items()},
-            "sources": SOURCES, "speakers": speakers.available(), "deepl": bool(settings.load().get("deepl_key"))}
+            "sources": SOURCES, "speakers": speakers.available(), "without_terms": sorted(speech.COHERE),
+            "deepl": bool(settings.load().get("deepl_key")), "speechmatics": bool(settings.load().get("speechmatics_key"))}
 
 
 @app.put("/api/settings")
 def change_settings(values: Settings) -> dict:
-    settings.save({**settings.load(), "deepl_key": values.deepl_key.strip()})
+    changed = {name: key.strip() for name, key in values.model_dump(exclude_none=True).items()}
+    if changed.get("speechmatics_key"):
+        try:
+            speechmatics.check_key(changed["speechmatics_key"])
+        except speechmatics.Unavailable as error:
+            raise HTTPException(422, f"The key was not saved: Speechmatics {error}.") from error
+    settings.save({**settings.load(), **changed})
     return options()
 
 
@@ -128,7 +138,9 @@ def list_lectures(request: Request) -> list[dict]:
 
 @app.post("/api/lectures")
 def add_lecture(request: Request, new: NewLecture) -> dict:
-    if new.speakers and not speakers.available():
+    if new.engine == "speechmatics" and not settings.load().get("speechmatics_key"):
+        raise HTTPException(422, "Add a Speechmatics key in Settings first.")
+    if new.speakers and new.engine == "local" and not speakers.available():
         raise HTTPException(422, "Speaker labels need an extra install. See the README.")
     fields = new.model_dump(exclude={"start", "end", "url"})
     return summary(request.app.state.lectures.add(**fields, url=new.url, **{"from": new.start, "to": new.end},

@@ -1,15 +1,21 @@
 """Speech recognition with word timings, in a separate process.
 
+Cohere Transcribe 2 for the languages it knows, Whisper for the others.
 The process design is noScribe's (github.com/kaixxx/noScribe): memory is freed when it ends, and
-stopping a lecture is simply ending the process. The decoding settings come from both projects.
+stopping a lecture is simply ending the process. The Whisper settings come from both projects.
 """
 
 import multiprocessing
 import queue
 from collections.abc import Callable
+from difflib import SequenceMatcher
 from pathlib import Path
 
+from . import models
 from .arabic import normalize
+
+# Fewer than half of Whisper's errors on Arabic sermons, and many times faster on an ordinary graphics chip.
+COHERE = {"ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"}
 
 
 def read_wav(path: str):
@@ -91,66 +97,130 @@ def snap_to_pauses(words: list[Word], speech: list[tuple[float, float]]) -> list
     return result
 
 
-def _decode(messages, audio: str, model_path: str, language: str | None, hotwords: str, device: str) -> None:
-    import os
+def pieces(speech: list[tuple[float, float]], duration: float, longest: float = 120.0) -> list[tuple[float, float]]:
+    """Cut a long recording in its pauses, so that progress can be shown and no word is split."""
+    cuts = [0.0]
+    for before, after in zip(speech, speech[1:], strict=False):
+        if after[1] - cuts[-1] > longest:
+            cuts.append((before[1] + after[0]) / 2)
+    return list(zip(cuts, [*cuts[1:], duration], strict=True))
 
-    from faster_whisper import WhisperModel
+
+def compare(words: list[Word], other: list[Word]) -> list[Word]:
+    """Words of two models: what only one of them heard gets a low probability, so that a person checks it."""
+    keys, other_keys = ([normalize(word[0]) for word in heard] for heard in (words, other))
+    result: list[Word] = []
+    for change, first, last, other_first, other_last in SequenceMatcher(None, keys, other_keys, autojunk=False).get_opcodes():
+        chosen = other[other_first:other_last] if change == "insert" else words[first:last]
+        result += [(text, start, end, 1.0 if change == "equal" else 0.3) for text, start, end, _ in chosen]
+    return result
+
+
+def _speech(samples, pause: int) -> list[tuple[float, float]]:
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
-    model = WhisperModel(model_path, device=device, compute_type="float16" if device == "cuda" else "int8",
-                         cpu_threads=min(8, os.cpu_count() or 4))
-    samples = read_wav(audio)
-    # Earlier text is not fed back: in long recordings that makes Whisper loop on one phrase.
-    common = {"beam_size": 5, "word_timestamps": True, "condition_on_previous_text": False}
-    segments, info = model.transcribe(
-        samples, language=language, hotwords=hotwords or None, hallucination_silence_threshold=1.0,
-        vad_filter=True, vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 400}, **common)
-    messages.put(("language", info.language))
-    words: list[Word] = []
-    for segment in segments:
-        words += [(word.word, word.start, word.end, word.probability) for word in segment.words or ()]
-        messages.put(("progress", 0.9 * segment.end / max(info.duration, 0.1)))
+    parts = get_speech_timestamps(samples, VadOptions(min_silence_duration_ms=pause, speech_pad_ms=0))
+    return [(part["start"] / 16000, part["end"] / 16000) for part in parts]
 
-    # Second listen: Whisper sometimes skips speech. Hear every skipped part again on its own.
-    if info.language == "ar":
-        words = without_stock_phrases(words)
-    def speech(pause: int) -> list[tuple[float, float]]:
-        parts = get_speech_timestamps(samples, VadOptions(min_silence_duration_ms=pause, speech_pad_ms=0))
-        return [(part["start"] / 16000, part["end"] / 16000) for part in parts]
 
-    gaps = unheard(speech(500), words)
+def _finish(messages, samples, words: list[Word], speech: list[tuple[float, float]], listen: Callable) -> None:
+    """Second listen: models sometimes skip speech. Hear every skipped part again on its own."""
+    gaps = unheard(speech, words)
     extra: list[Word] = []
     for number, (start, end) in enumerate(gaps):
         offset = max(0.0, start - 0.2)
-        again, _ = model.transcribe(samples[int(offset * 16000):int((end + 0.2) * 16000)], language=info.language, **common)
-        found = [(word.word, word.start + offset, word.end + offset, word.probability) for segment in again for word in segment.words or ()]
-        extra += without_stock_phrases(found) if info.language == "ar" else found
+        extra += [(text, first + offset, last + offset, probability)
+                  for text, first, last, probability in listen(samples[int(offset * 16000):int((end + 0.2) * 16000)])]
         messages.put(("progress", 0.9 + 0.1 * (number + 1) / len(gaps)))
-    messages.put(("words", snap_to_pauses(merge(words, extra), speech(250))))
+    messages.put(("words", snap_to_pauses(merge(words, extra), _speech(samples, 250))))
 
 
-def _worker(messages, *arguments) -> None:
+def _cohere(messages, audio: str, files: tuple[Path, Path], language: str, terms: str) -> None:
+    """The large model's words; the small one listens too, because Cohere's models do not say how sure they are."""
+    import transcribe_cpp
+
+    samples = read_wav(audio)
+    speech = _speech(samples, 500)
+
+    def decode(backend: str) -> None:
+        with transcribe_cpp.Model(files[0], backend=backend) as large, transcribe_cpp.Model(files[1], backend=backend) as small, \
+                large.session() as first, small.session() as second:
+            def listen(part) -> list[Word]:
+                heard = [[(f" {word.text}", word.t0_ms / 1000, word.t1_ms / 1000, 1.0)
+                          for word in session.run(part, language=language, timestamps="word").words] for session in (first, second)]
+                return compare(*heard)
+
+            words: list[Word] = []
+            for start, end in pieces(speech, len(samples) / 16000):
+                words += [(text, begin + start, stop + start, probability)
+                          for text, begin, stop, probability in listen(samples[int(start * 16000):int(end * 16000)])]
+                messages.put(("progress", 0.9 * end * 16000 / len(samples)))
+            _finish(messages, samples, words, speech, listen)
+
     try:
-        import ctranslate2
+        decode("auto")
+    except transcribe_cpp.TranscribeError:
+        decode("cpu")  # a graphics driver that is too old, or too little graphics memory
 
-        device = "cuda" if ctranslate2.get_cuda_device_count() else "cpu"
-        try:
-            _decode(messages, *arguments, device)
-        except RuntimeError:
-            if device == "cpu":
-                raise
-            _decode(messages, *arguments, "cpu")  # missing or incompatible NVIDIA libraries
+
+def _whisper(messages, audio: str, model_path: Path, language: str | None, terms: str) -> None:
+    import os
+
+    import ctranslate2
+    from faster_whisper import WhisperModel
+
+    samples = read_wav(audio)
+    # Earlier text is not fed back: in long recordings that makes Whisper loop on one phrase.
+    common = {"beam_size": 5, "word_timestamps": True, "condition_on_previous_text": False}
+
+    def decode(device: str) -> None:
+        model = WhisperModel(str(model_path), device=device, compute_type="float16" if device == "cuda" else "int8",
+                             cpu_threads=min(8, os.cpu_count() or 4))
+        # Only the lecture's own names are passed as hints. General religious words made Whisper skip whole passages.
+        segments, info = model.transcribe(
+            samples, language=language, hotwords=terms or None, hallucination_silence_threshold=1.0,
+            vad_filter=True, vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 400}, **common)
+        messages.put(("language", info.language))
+
+        def clean(words: list[Word]) -> list[Word]:
+            return without_stock_phrases(words) if info.language == "ar" else words
+
+        def listen(part) -> list[Word]:
+            again, _ = model.transcribe(part, language=info.language, **common)
+            return clean([(word.word, word.start, word.end, word.probability) for segment in again for word in segment.words or ()])
+
+        words: list[Word] = []
+        for segment in segments:
+            words += [(word.word, word.start, word.end, word.probability) for word in segment.words or ()]
+            messages.put(("progress", 0.9 * segment.end / max(info.duration, 0.1)))
+        _finish(messages, samples, clean(words), _speech(samples, 500), listen)
+
+    device = "cuda" if ctranslate2.get_cuda_device_count() else "cpu"
+    try:
+        decode(device)
+    except RuntimeError:
+        if device == "cpu":
+            raise
+        decode("cpu")  # missing or incompatible NVIDIA libraries
+
+
+def _worker(messages, listener: Callable, *arguments) -> None:
+    try:
+        listener(messages, *arguments)
         messages.put(("done", None))
     except Exception as error:
         messages.put(("error", f"{type(error).__name__}: {error}"))
 
 
-def transcribe(audio: Path, model: Path, language: str | None, terms: str, progress: Callable[[float], None]) -> tuple[list[dict], str]:
-    """Words as {"w": text, "s": start, "e": end, "p": probability}, and the spoken language."""
+def transcribe(audio: Path, language: str | None, terms: str, report: models.Report) -> tuple[list[dict], str, str]:
+    """Words as {"w": text, "s": start, "e": end, "p": probability}, the spoken language, and the model's name."""
+    if language in COHERE:
+        listener, files, name = _cohere, models.cohere(report), "Cohere Transcribe 2"
+    else:
+        listener, files, name = _whisper, models.whisper(report), "Whisper large-v3"
     context = multiprocessing.get_context("spawn")
     messages = context.Queue()
-    # Only the lecture's own names are passed as hints. General religious words made Whisper skip whole passages.
-    process = context.Process(target=_worker, args=(messages, str(audio), str(model), language, terms), daemon=True)
+    process = context.Process(target=_worker, args=(messages, listener, str(audio), files, language, terms), daemon=True)
     process.start()
     words: list[dict] = []
     done = 0.0
@@ -161,13 +231,13 @@ def transcribe(audio: Path, model: Path, language: str | None, terms: str, progr
             except queue.Empty:
                 if not process.is_alive() and messages.empty():
                     raise RuntimeError("Speech recognition stopped unexpectedly. This usually means the computer ran out of memory.") from None
-                progress(done)
+                report("listening", done)
                 continue
             if kind == "language":
                 language = value
             elif kind == "progress":
                 done = value
-                progress(done)
+                report("listening", done)
             elif kind == "words":
                 for text, start, end, probability in value:
                     if words and not text.startswith(" ") and language not in ("zh", "ja", "th"):
@@ -178,7 +248,7 @@ def transcribe(audio: Path, model: Path, language: str | None, terms: str, progr
             elif kind == "error":
                 raise RuntimeError(f"Speech recognition failed. {value}")
             else:
-                return words, language or ""
+                return words, language or "", name
     finally:
         process.terminate()
         process.join()

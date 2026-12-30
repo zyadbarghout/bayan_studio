@@ -1,4 +1,4 @@
-from bayan.speech import merge, snap_to_pauses, unheard, without_stock_phrases
+from bayan.speech import compare, merge, pieces, snap_to_pauses, unheard, without_stock_phrases
 
 
 def word(text, start, end):
@@ -34,3 +34,16 @@ def test_words_from_the_second_listen_are_put_in_place_once():
     assert all(left[2] <= right[1] for left, right in zip(merged, merged[1:]))
     # A speaker may repeat a word on purpose.
     assert len(merge([word("كلا", 0, 1), word("كلا", 1, 2)], [])) == 2
+
+
+def test_long_recordings_are_cut_in_their_pauses():
+    speech = [(0.0, 50.0), (52.0, 100.0), (101.0, 130.0), (134.0, 400.0)]
+    assert pieces(speech, 410.0) == [(0.0, 100.5), (100.5, 132.0), (132.0, 410.0)]  # speech without a pause stays whole
+    assert pieces([], 5.0) == [(0.0, 5.0)]
+
+
+def test_what_only_one_model_heard_is_marked_for_checking():
+    large = [word("خير", 0, 1), word("أمن", 1, 2), word("أسس", 2, 3), word("شأنه", 6, 7)]
+    small = [word("خير،", 0, 1), word("أم", 1, 1.4), word("من", 1.4, 2), word("أسس", 2, 3), word("في", 4, 5), word("شأنه", 6, 7)]
+    assert [(text.strip(), probability) for text, _, _, probability in compare(large, small)] == [
+        ("خير", 1.0), ("أمن", 0.3), ("أسس", 1.0), ("في", 0.3), ("شأنه", 1.0)]

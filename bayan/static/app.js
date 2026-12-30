@@ -38,7 +38,7 @@ function describe(item) {
   return {
     uploading: "Adding the file", waiting: "Waiting for its turn", stopped: "Stopped", failed: item.error,
     working: `${doing.charAt(0).toUpperCase()}${doing.slice(1) || "Starting"}${item.progress ? ` · ${Math.round(item.progress * 100)}%` : ""}`,
-    ready: `${item.captions} captions, ${item.reviewed} checked · ${item.languages.map(languageName).join(", ") || "transcript only"}`,
+    ready: `${item.captions} captions, ${item.reviewed} checked · ${item.languages.map(languageName).join(", ") || "transcript only"}${item.heard_by ? ` · Transcribed by ${item.heard_by}` : ""}`,
   }[item.status];
 }
 
@@ -92,10 +92,11 @@ $("new").onsubmit = async (event) => {
     return;
   }
   localStorage.setItem("languages", JSON.stringify(languages));
+  localStorage.setItem("engine", $("engine").value);
   try {
     const added = await api("lectures", "POST", {
       title: $("title").value, lecturer: $("lecturer").value, url: file ? "" : $("url").value.trim(), source: $("source").value, languages,
-      terms: $("terms").value, speakers: $("speakers").checked, start: parseClock($("start").value), end: parseClock($("end").value),
+      terms: $("terms").disabled ? "" : $("terms").value, speakers: $("speakers").checked, engine: $("engine").value, start: parseClock($("start").value), end: parseClock($("end").value),
     });
     for (const id of ["file", "url", "title", "lecturer", "start", "end"]) $(id).value = "";
     chooseFile(null);
@@ -299,14 +300,52 @@ $("video").ontimeupdate = () => {
 
 // ---------- Settings, pages and updates ----------
 
+const services = ["speechmatics", "deepl"];
+
+// What the chosen way of listening can do.
+function renderEngine() {
+  const online = $("engine").querySelector("[value=speechmatics]");
+  online.disabled = !options.speechmatics;
+  online.textContent = `Speechmatics (online${options.speechmatics ? "" : ", add a key in Settings"})`;
+  if (online.disabled) $("engine").value = "local";
+  const local = $("engine").value === "local";
+  $("terms").disabled = local && options.without_terms.includes($("source").value);
+  $("terms").placeholder = $("terms").disabled ? "Only with Speechmatics" : "ابن القيم، صحيح البخاري";
+  $("speakers").disabled = local && !options.speakers;
+  if ($("speakers").disabled) $("speakers").checked = false;
+  $("speakers-text").textContent = `Tell speakers apart (questions and answers, panels)${$("speakers").disabled ? ". Needs Speechmatics or an extra install, see the README." : ""}`;
+}
+$("engine").onchange = $("source").onchange = renderEngine;
+
+function renderKeys() {
+  for (const name of services) {
+    $(name).value = "";
+    $(`${name}-state`).replaceChildren(options[name] ? "A key is saved. " : "No key saved.",
+      ...(options[name] ? [element("button", { type: "button", className: "quiet", textContent: "Remove it", onclick: () => saveKeys({ [`${name}_key`]: "" }) })] : []));
+  }
+  renderEngine();
+}
+async function saveKeys(keys) {
+  $("settings-error").textContent = "";
+  try {
+    options = await api("settings", "PUT", keys);
+    renderKeys();
+    return true;
+  } catch (error) {
+    $("settings-error").textContent = error.message;
+    return false;
+  }
+}
 $("open-settings").onclick = () => {
-  $("deepl").value = "";
-  $("deepl-state").textContent = options.deepl ? "A key is saved. Save an empty field to remove it." : "No key saved.";
+  $("settings-error").textContent = "";
+  renderKeys();
   $("settings").showModal();
 };
-$("settings").onclose = async () => {
-  if ($("settings").returnValue === "save") options = await api("settings", "PUT", { deepl_key: $("deepl").value }).catch((error) => (alert(error.message), options));
-  $("settings").returnValue = "";
+$("cancel-settings").onclick = () => $("settings").close();
+$("settings").querySelector("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const typed = services.filter((name) => $(name).value.trim());
+  if (await saveKeys(Object.fromEntries(typed.map((name) => [`${name}_key`, $(name).value])))) $("settings").close();
 };
 
 let timer;
@@ -350,7 +389,7 @@ const remembered = JSON.parse(localStorage.getItem("languages") ?? '["en"]');
 $("languages").append(...Object.entries(options.languages).map(([code, item]) => element("label", {},
   element("input", { type: "checkbox", value: code, checked: remembered.includes(code) }), element("span", { textContent: item.name }))));
 $("source").append(...Object.entries(options.sources).map(([value, textContent]) => element("option", { value, textContent })));
-$("speakers").disabled = !options.speakers;
-if (!options.speakers) $("speakers-text").textContent += ". Needs an extra install, see the README.";
+$("engine").value = localStorage.getItem("engine") ?? "local";
+renderEngine();
 window.onhashchange = route;
 route();

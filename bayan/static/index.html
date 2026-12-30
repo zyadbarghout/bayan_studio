@@ -33,6 +33,7 @@
         <label class="field">Title <input id="title" maxlength="300"></label>
         <label class="field">Lecturer <input id="lecturer" maxlength="200"></label>
         <label class="field">Language spoken <select id="source"></select></label>
+        <label class="field">Listen with <select id="engine"><option value="local">This computer</option><option value="speechmatics">Speechmatics (online)</option></select></label>
         <label class="field">Names and terms to listen for <input id="terms" maxlength="500" dir="auto" placeholder="ابن القيم، صحيح البخاري"></label>
         <label class="field">Start at <input id="start" placeholder="0:00" pattern="(\d+:)?\d{1,3}:\d{2}|\d+" title="Minutes and seconds, like 12:30"></label>
         <label class="field">Stop at <input id="end" placeholder="end of recording" pattern="(\d+:)?\d{1,3}:\d{2}|\d+" title="Minutes and seconds, like 45:00"></label>
@@ -74,11 +75,17 @@
 <dialog id="settings">
   <form method="dialog">
     <h2>Settings</h2>
-    <p>Everything works free and offline without this. A DeepL key gives better translations in the languages DeepL knows.
-      Its free plan is enough for several lectures a month. The transcript text is then sent to DeepL; the video never is.</p>
+    <p>Everything works free and offline without these online services.</p>
+    <p><strong>Speechmatics</strong> can listen to the lectures where you choose it under <em>More options</em>. It tells speakers apart and
+      knows the names you give it. A new account has $100 of free credit, about 200 hours. The sound is then sent to Speechmatics, and deleted there afterwards.</p>
+    <label class="field">Speechmatics API key <input id="speechmatics" type="password" autocomplete="off" maxlength="200"></label>
+    <p id="speechmatics-state" class="muted"></p>
+    <p><strong>DeepL</strong> then translates every lecture, in the languages it knows. Its free plan is enough for several lectures a month.
+      The text of the transcript is then sent to DeepL; the video never is.</p>
     <label class="field">DeepL API key <input id="deepl" type="password" autocomplete="off" maxlength="200"></label>
     <p id="deepl-state" class="muted"></p>
-    <div class="actions"><button value="cancel" class="quiet">Cancel</button><button value="save" class="primary">Save</button></div>
+    <p id="settings-error" class="error" role="alert"></p>
+    <div class="actions"><button type="button" id="cancel-settings" class="quiet">Cancel</button><button class="primary">Save</button></div>
   </form>
 </dialog>
 

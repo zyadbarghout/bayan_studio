@@ -17,7 +17,7 @@ from rapidfuzz import fuzz
 from rapidfuzz.process import cdist
 
 from . import DATASETS, MODELS, models
-from .arabic import normalize
+from .arabic import FORMULAS, normalize
 
 BISMILLAH = normalize("بسم الله الرحمن الرحيم").split()
 COLLECTIONS = {
@@ -36,8 +36,10 @@ _NARRATION = [normalize(text).split() for text in (
 # Phrases that introduce a hadith or occur in every sermon; they do not identify one.
 _COMMON = [normalize(text) for text in (
     "قال رسول الله", "قال النبي", "قول رسول الله", "قول النبي", "صلى الله عليه وسلم", "عليه الصلاة والسلام",
+    "أشهد أن لا إله إلا الله وحده لا شريك له", "أشهد أن لا إله إلا الله", "أشهد أن محمدا عبده ورسوله",
     "لا إله إلا الله وحده لا شريك له", "السلام عليكم ورحمة الله وبركاته", "سبحان الله والحمد لله", "الله أكبر")]
 
+_FORMULAS = [f" {normalize(formula)} " for formula in FORMULAS]
 _CUES = [normalize(phrase) for phrase in ("صلى الله عليه وسلم", "عليه الصلاة والسلام", "قال النبي", "قال رسول الله", "في الحديث")]
 
 
@@ -163,6 +165,9 @@ class Quran:
             exact = count >= 4 and (spoken == canonical or (count >= 6 and count == len(canonical) and similarity >= 0.975))
             fuzzy = count >= 5 and ((similarity >= 0.90 and overlap >= 0.78) or (vote >= 4 and similarity >= 0.86 and overlap >= 0.90))
             if not exact and not fuzzy:
+                continue
+            # The testimony of faith is not a quotation of 21:87, nor the closing blessing one of 3:58.
+            if any(f' {" ".join(spoken)} ' in formula for formula in _FORMULAS):
                 continue
             # A few words shared by several verses do not say which verse was quoted.
             if count < 6 and end - start < len(verse):

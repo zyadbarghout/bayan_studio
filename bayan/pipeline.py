@@ -6,7 +6,7 @@ Every step keeps its result, so a lecture that was stopped or failed continues w
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import media, models, references, settings, speakers, speech
+from . import media, models, references, settings, speakers, speech, speechmatics
 from .arabic import repair_formulas
 from .captions import split_captions, subtitles
 from .translate import translate
@@ -64,6 +64,22 @@ def translate_segment(lecture: dict, segment: dict, language: str, report: model
     return result
 
 
+def listen(lecture: dict, audio: Path, report: models.Report) -> tuple[list[dict], str, str]:
+    """Timed words, the spoken language, and who listened."""
+    language = None if lecture["source"] == "auto" else lecture["source"]
+    instead = ""
+    if lecture.get("engine") == "speechmatics":
+        try:
+            words, spoken = speechmatics.transcribe(audio, settings.load().get("speechmatics_key", ""), language, lecture["terms"], lecture["speakers"], report)
+            return words, spoken, "Speechmatics"
+        except speechmatics.Unavailable as error:
+            instead = f", because Speechmatics {error}"
+    words, spoken, name = speech.transcribe(audio, language, lecture["terms"], report)
+    if words and lecture["speakers"] and speakers.available():
+        speakers.label_words(words, speakers.find_speakers(audio, report))
+    return words, spoken, name + instead
+
+
 def process(store: "Lectures", lecture: dict) -> None:
     folder = store.path(lecture["id"])
 
@@ -87,12 +103,9 @@ def process(store: "Lectures", lecture: dict) -> None:
         report("preparing the audio", 0.0)
         change(play=media.playable(source, lambda done: report("preparing the video", done)).name)
         media.extract_audio(source, audio, lecture["from"], lecture["to"], lambda done: report("preparing the audio", done))
-        words, language = speech.transcribe(audio, models.whisper(report), None if lecture["source"] == "auto" else lecture["source"],
-                                            lecture["terms"], lambda done: report("listening", done))
+        words, language, heard_by = listen(lecture, audio, report)
         if not words:
             raise RuntimeError("No speech was found in this recording.")
-        if lecture["speakers"]:
-            speakers.label_words(words, speakers.find_speakers(audio, report))
         found = []
         if language == "ar":
             report("finding Quran and hadith", 0.0)
@@ -101,7 +114,7 @@ def process(store: "Lectures", lecture: dict) -> None:
             found = references.find_references([word["w"] for word in words], references.quran(), references.hadith(report))
         for word in words:  # times within the whole recording
             word["s"], word["e"] = round(word["s"] + (lecture["from"] or 0), 2), round(word["e"] + (lecture["from"] or 0), 2)
-        change(segments=build_segments(words, found), source=language)
+        change(segments=build_segments(words, found), source=language, heard_by=heard_by)
         audio.unlink()
     for language in list(lecture["languages"]):
         missing = [segment for segment in lecture["segments"] if segment["text"].strip() and language not in segment["translations"]]
