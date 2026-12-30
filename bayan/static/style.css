@@ -1,0 +1,130 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#f4f6f5, #111816);
+  --surface: light-dark(#ffffff, #18211e);
+  --ink: light-dark(#17211e, #e6ece9);
+  --muted: light-dark(#5a6763, #9aa8a3);
+  --line: light-dark(#d9e0dd, #2b3733);
+  --accent: light-dark(#0f5c4d, #5cc0a8);
+  --on-accent: light-dark(#ffffff, #0c1613);
+  --quran: light-dark(#7a5200, #e7bd62);
+  --quran-ground: light-dark(#fbf3df, #2b2414);
+  --hadith: light-dark(#24557f, #8dbde6);
+  --hadith-ground: light-dark(#e8f0f7, #172533);
+  --warn: light-dark(#a3341c, #f09a83);
+  --arabic: "Sakkal Majalla", "Geeza Pro", "Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+h1, h2 { line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.15rem; }
+.muted { color: var(--muted); }
+.error { color: var(--warn); margin: 0; }
+.error:empty { display: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+input:not([type=checkbox]):not([type=file]), select { width: 100%; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+input[type=checkbox] { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; }
+button { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: .45rem .8rem; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; padding: .65rem 1.4rem; }
+.quiet { background: none; border-color: transparent; color: var(--muted); }
+
+.top { display: flex; justify-content: space-between; align-items: center; padding: .7rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { font-weight: 700; color: var(--accent); text-decoration: none; }
+
+#home { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; display: grid; gap: 3rem; }
+.new { display: grid; gap: 1.1rem; }
+.drop { display: grid; place-items: center; min-height: 8.5rem; padding: 1rem; border: 2px dashed var(--line); border-radius: 12px; background: var(--surface); text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.field { display: grid; gap: .3rem; font-size: .92rem; color: var(--muted); }
+.field input, .field select { color: var(--ink); font-size: 1rem; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { font-size: .92rem; color: var(--muted); padding: 0 0 .4rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .4rem; }
+.choices label { position: relative; }
+.choices input { position: absolute; opacity: 0; }
+.choices span { display: block; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); cursor: pointer; }
+.choices span:hover { border-color: var(--accent); }
+.choices input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.choices input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+summary { cursor: pointer; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .9rem; margin: .9rem 0; }
+.check { display: flex; gap: .5rem; align-items: center; }
+.new .primary { justify-self: start; }
+
+.lectures { list-style: none; margin: .8rem 0 0; padding: 0; }
+.lectures li { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; align-items: center; padding: .9rem 0; border-top: 1px solid var(--line); }
+.lectures a { color: inherit; font-weight: 600; text-decoration-color: var(--line); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.lectures .state { grid-column: 1; font-size: .92rem; color: var(--muted); }
+.lectures .state.failed { color: var(--warn); }
+.lectures .actions { grid-column: 2; grid-row: 1 / span 2; }
+.lectures progress { grid-column: 1 / -1; }
+progress { width: 100%; height: 5px; border: 0; border-radius: 3px; overflow: hidden; background: var(--line); accent-color: var(--accent); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); }
+.actions { display: flex; gap: .3rem; justify-content: flex-end; }
+
+#editor { display: grid; grid-template-columns: minmax(20rem, 5fr) 7fr; gap: 1.75rem; padding: 1.25rem; max-width: 100rem; margin: 0 auto; }
+.stage { position: sticky; top: 1.25rem; align-self: start; display: grid; gap: .8rem; min-width: 0; }
+.stage h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.stage p { margin: 0; }
+.screen { position: relative; background: #000; border-radius: 10px; overflow: hidden; }
+.screen video { display: block; width: 100%; max-height: 55vh; min-height: 9rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; font-size: .92rem; }
+.bar label { display: flex; gap: .4rem; align-items: center; color: var(--muted); }
+.bar select { width: auto; padding: .35rem .5rem; color: var(--ink); }
+.downloads a, .downloads button { padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; text-decoration: none; }
+.downloads a:hover { border-color: var(--accent); }
+
+.captions { min-width: 0; }
+.filters { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding-bottom: .7rem; }
+.filters button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.filters span:not(.hint) { font-variant-numeric: tabular-nums; opacity: .8; }
+.hint { margin-inline-start: auto; font-size: .85rem; }
+#segments { list-style: none; margin: 0; padding: 0; }
+.segment { display: grid; grid-template-columns: 4.2rem 1fr auto; gap: .8rem; padding: .7rem .6rem; border-top: 1px solid var(--line); border-inline-start: 3px solid transparent; }
+.segment.now { background: var(--surface); border-inline-start-color: var(--accent); }
+.segment.checked { opacity: .62; }
+.segment.checked:focus-within, .segment.checked.now { opacity: 1; }
+.time { align-self: start; padding: .2rem .4rem; font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--muted); background: none; }
+.body { display: grid; gap: .25rem; min-width: 0; }
+.who { margin: 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.who:empty { display: none; }
+textarea { width: 100%; border: 1px solid transparent; border-radius: 6px; background: none; padding: .2rem .4rem; resize: none; field-sizing: content; overflow: hidden; }
+textarea:hover { border-color: var(--line); }
+textarea:focus { background: var(--ground); border-color: var(--accent); outline: 0; }
+textarea:lang(ar), textarea:lang(ur), textarea:lang(fa) { font-family: var(--arabic); font-size: 1.45rem; line-height: 1.6; }
+.segment.quran .source { color: var(--quran); }
+.notes { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .85rem; color: var(--muted); padding-inline: .4rem; }
+.notes:empty { display: none; }
+.notes button { padding: .1rem .5rem; font-size: .85rem; }
+.notes .word { font-family: var(--arabic); font-size: 1.1rem; line-height: 1.2; border-style: dashed; }
+.tag { padding: .1rem .55rem; border-radius: 99px; font-weight: 600; }
+.tag.quran { color: var(--quran); background: var(--quran-ground); }
+.tag.hadith { color: var(--hadith); background: var(--hadith-ground); }
+.flag { color: var(--warn); }
+.done { display: flex; gap: .4rem; align-items: center; align-self: start; font-size: .85rem; color: var(--muted); padding-top: .25rem; }
+
+dialog { max-width: 32rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 1.4rem; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog form { display: grid; gap: .9rem; }
+dialog p { margin: 0; }
+
+@media (max-width: 60rem) {
+  #editor { grid-template-columns: 1fr; gap: 1rem; }
+  .stage { top: 0; z-index: 1; background: var(--ground); padding-bottom: .6rem; }
+  .screen video { max-height: 32vh; }
+  .hint { display: none; }
+}
+@media (max-width: 36rem) {
+  .segment { grid-template-columns: 1fr auto; }
+  .segment .body { grid-column: 1 / -1; grid-row: 2; }
+  .time { justify-self: start; }
+}

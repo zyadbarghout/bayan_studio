@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+# The Tanzil text must stay byte for byte as published.
+datasets/quran/quran-uthmani.sql -text

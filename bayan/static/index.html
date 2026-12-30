@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayān Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f5c4d'/><path d='M7 21h18M7 15h12' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#">Bayān Studio</a>
+  <button type="button" id="open-settings" class="quiet">Settings</button>
+</header>
+
+<main id="home" hidden>
+  <form id="new" class="new">
+    <h1>Translate a lecture</h1>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="video/*,audio/*,.mkv,.avi,.wmv,.flv,.ts">
+      <span id="drop-text"><strong>Choose a video or audio file</strong> or drop it here</span>
+    </label>
+    <label class="field">Or paste a video link
+      <input type="url" id="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+    </label>
+    <fieldset>
+      <legend>Translate into</legend>
+      <div id="languages" class="choices"></div>
+    </fieldset>
+    <details>
+      <summary>More options</summary>
+      <div class="grid">
+        <label class="field">Title <input id="title" maxlength="300"></label>
+        <label class="field">Lecturer <input id="lecturer" maxlength="200"></label>
+        <label class="field">Language spoken <select id="source"></select></label>
+        <label class="field">Names and terms to listen for <input id="terms" maxlength="500" dir="auto" placeholder="ابن القيم، صحيح البخاري"></label>
+        <label class="field">Start at <input id="start" placeholder="0:00" pattern="(\d+:)?\d{1,3}:\d{2}|\d+" title="Minutes and seconds, like 12:30"></label>
+        <label class="field">Stop at <input id="end" placeholder="end of recording" pattern="(\d+:)?\d{1,3}:\d{2}|\d+" title="Minutes and seconds, like 45:00"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="speakers"> <span id="speakers-text">Tell speakers apart (questions and answers, panels)</span></label>
+    </details>
+    <p class="error" id="new-error" role="alert"></p>
+    <button class="primary">Start</button>
+  </form>
+  <section aria-labelledby="list-title">
+    <h2 id="list-title">Your lectures</h2>
+    <ul id="lectures" class="lectures"></ul>
+  </section>
+</main>
+
+<main id="editor" hidden>
+  <section class="stage">
+    <h1 id="lecture-title"></h1>
+    <p id="lecture-state" class="muted" role="status"></p>
+    <div class="screen">
+      <video id="video" controls playsinline><track id="subtitles" kind="subtitles" default></video>
+    </div>
+    <div class="bar">
+      <label>Translation <select id="language"></select></label>
+      <label>Add <select id="add-language"></select></label>
+    </div>
+    <div class="bar downloads" id="downloads"></div>
+  </section>
+  <section class="captions" aria-label="Captions">
+    <div class="filters" role="group" aria-label="Show">
+      <button type="button" data-filter="all" aria-pressed="true">All <span id="count-all"></span></button>
+      <button type="button" data-filter="check" aria-pressed="false">Needs a look <span id="count-check"></span></button>
+      <span class="muted hint">Ctrl + Enter: mark checked and go on</span>
+    </div>
+    <ol id="segments"></ol>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <p>Everything works free and offline without this. A DeepL key gives better translations in the languages DeepL knows.
+      Its free plan is enough for several lectures a month. The transcript text is then sent to DeepL; the video never is.</p>
+    <label class="field">DeepL API key <input id="deepl" type="password" autocomplete="off" maxlength="200"></label>
+    <p id="deepl-state" class="muted"></p>
+    <div class="actions"><button value="cancel" class="quiet">Cancel</button><button value="save" class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<template id="segment">
+  <li class="segment">
+    <button type="button" class="time" title="Play from here"></button>
+    <div class="body">
+      <p class="who"></p>
+      <textarea class="source" rows="1" aria-label="Transcript"></textarea>
+      <textarea class="target" rows="1" aria-label="Translation"></textarea>
+      <div class="notes"></div>
+    </div>
+    <label class="done" title="Checked by a person"><input type="checkbox"><span>Checked</span></label>
+  </li>
+</template>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+[project]
+name = "bayan-studio"
+version = "0.1.0"
+description = "Transcribe and translate recorded Islamic lectures, with Quran and hadith protected"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi>=0.115",
+  "faster-whisper==1.2.1",
+  "httpx>=0.28",
+  "imageio-ffmpeg>=0.6",
+  "pyarrow>=21",
+  "rapidfuzz>=3.14",
+  "uvicorn>=0.34",
+  "yt-dlp[default,deno]>=2026.8.19",
+]
+
+[project.optional-dependencies]
+# Speaker labels (noScribe's NVIDIA Nemotron 3 diarization). Large: installs PyTorch.
+speakers = ["soundfile>=0.13", "torch>=2.8", "transformers>=5.18"]
+
+[dependency-groups]
+dev = ["jiwer>=4", "pytest>=8.3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false
