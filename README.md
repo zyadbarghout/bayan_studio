@@ -13,13 +13,13 @@ Add a video or paste a link, choose the languages, and get a transcript, transla
 
 You need about 10 GB of free disk space, and 16 GB of memory is recommended. There is no account and no key.
 
-**Windows:** [download this repository](https://github.com/zyadbarghout/bayan-studio/archive/refs/heads/main.zip), unpack it and double-click `Start-Bayan.cmd`.
+**Windows:** [download this repository](https://github.com/zyadbarghout/bayan_studio/archive/refs/heads/main.zip), unpack it and double-click `Start-Bayan.cmd`.
 
 **macOS and Linux:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run
 
 ```sh
-git clone https://github.com/zyadbarghout/bayan-studio
-cd bayan-studio
+git clone https://github.com/zyadbarghout/bayan_studio
+cd bayan_studio
 ./start-bayan.sh
 ```
 
